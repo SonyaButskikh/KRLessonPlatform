@@ -1,0 +1,37 @@
+﻿@page "/login"
+@rendermode InteractiveServer
+@inject NavigationManager Nav
+@inject AppData Data
+
+<h3>Вход</h3>
+
+<div style="max-width:300px;">
+    <input class="form-control" @bind="login" placeholder="Логин" />
+    <br />
+    <input class="form-control" @bind="password" type="password" placeholder="Пароль" />
+    <br />
+    <button class="btn btn-primary" @onclick="DoLogin">Войти</button>
+
+    <p style="color:red;">@error</p>
+</div>
+
+@code {
+    string login = "";
+    string password = "";
+    string error = "";
+
+    void DoLogin()
+    {
+        var user = Data.Users.FirstOrDefault(x => x.Login == login && x.Password == password);
+        if (user == null)
+        {
+            error = "Неверный логин или пароль";
+            return;
+        }
+
+        if (user.Role == "Teacher")
+            Nav.NavigateTo("/teacher");
+        else
+            Nav.NavigateTo("/student");
+    }
+}

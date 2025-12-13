@@ -1,0 +1,16 @@
+﻿@page "/student"
+@inject AppData Data
+
+<h2>Личный кабинет ученика</h2>
+
+<h3>Доступные уроки</h3>
+
+@foreach (var lesson in Data.Lessons)
+{
+    <div class="lesson-card">
+        <b>@lesson.Title</b><br />
+        @lesson.Description <br />
+        <a href="/lesson/@lesson.Id">Открыть</a>
+    </div>
+}
+

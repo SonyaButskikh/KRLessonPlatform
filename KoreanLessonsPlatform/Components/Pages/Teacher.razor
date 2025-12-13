@@ -1,0 +1,44 @@
+﻿@page "/teacher"
+@inject AppData Data
+
+<h2>Кабинет преподавателя</h2>
+
+<h3>Создать новый урок</h3>
+
+<input class="form-control" @bind="title" placeholder="Название урока" />
+<br />
+<textarea class="form-control" @bind="content" placeholder="Содержимое урока" style="height:150px;"></textarea>
+<br />
+
+<button class="btn btn-success" @onclick="AddLesson">Добавить</button>
+
+<h3>Существующие уроки</h3>
+
+@foreach (var lesson in Data.Lessons)
+{
+    <div class="lesson-card">
+        <b>@lesson.Title</b><br />
+        <a href="/lesson/@lesson.Id">Открыть</a>
+    </div>
+}
+
+@code {
+    string title = "";
+    string content = "";
+
+    void AddLesson()
+    {
+        if (string.IsNullOrWhiteSpace(title)) return;
+
+        Data.Lessons.Add(new Lesson
+        {
+            Id = Data.Lessons.Count + 1,
+            Title = title,
+            Description = "Новый урок",
+            Content = content
+        });
+
+        title = "";
+        content = "";
+    }
+}

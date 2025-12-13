@@ -1,0 +1,63 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">KoreanLessonsPlatform</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+
+        <!-- Главная -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span>
+                Главная
+            </NavLink>
+        </div>
+
+        <!-- Вход -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="login">
+                <span class="bi bi-door-open-fill-nav-menu" aria-hidden="true"></span>
+                Вход
+            </NavLink>
+        </div>
+
+        <!-- Кабинет ученика -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="student">
+                <span class="bi bi-person-lines-fill-nav-menu" aria-hidden="true"></span>
+                Кабинет ученика
+            </NavLink>
+        </div>
+
+        <!-- Кабинет преподавателя -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="teacher">
+                <span class="bi bi-person-workspace-nav-menu" aria-hidden="true"></span>
+                Кабинет преподавателя
+            </NavLink>
+        </div>
+
+        <!-- Словарь -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="dictionary">
+                <span class="bi bi-collection-fill-nav-menu" aria-hidden="true"></span>
+                Словарь
+            </NavLink>
+        </div>
+
+        <!-- Таблица хангыль -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="hangul">
+                <span class="bi bi-grid-1x2-fill-nav-menu" aria-hidden="true"></span>
+                Таблица хангыль
+            </NavLink>
+        </div>
+
+    </nav>
+</div>
+
+

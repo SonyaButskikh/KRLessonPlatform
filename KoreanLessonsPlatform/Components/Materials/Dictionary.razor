@@ -1,0 +1,22 @@
+﻿@page "/dictionary"
+@inject AppData Data
+
+<h2>Мини-словарь</h2>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Слово</th>
+            <th>Перевод</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var m in Data.Materials)
+        {
+            <tr>
+                <td>@m.Word</td>
+                <td>@m.Translation</td>
+            </tr>
+        }
+    </tbody>
+</table>

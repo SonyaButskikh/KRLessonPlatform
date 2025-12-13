@@ -1,0 +1,24 @@
+﻿@page "/lesson/{id:int}"
+@inject AppData Data
+
+@code {
+    [Parameter]
+    public int id { get; set; }
+
+    Lesson? lesson;
+
+    protected override void OnInitialized()
+    {
+        lesson = Data.Lessons.FirstOrDefault(x => x.Id == id);
+    }
+}
+
+@if (lesson == null)
+{
+    <p>Урок не найден.</p>
+}
+else
+{
+    <h2>@lesson.Title</h2>
+    <div style="white-space: pre-line;">@lesson.Content</div>
+}
