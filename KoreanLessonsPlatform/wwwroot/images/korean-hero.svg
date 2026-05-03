@@ -1,0 +1,40 @@
+<svg width="720" height="560" viewBox="0 0 720 560" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="720" height="560" rx="32" fill="#EEF2FF"/>
+  <circle cx="560" cy="120" r="84" fill="#C7D2FE"/>
+  <circle cx="132" cy="110" r="52" fill="#DDD6FE"/>
+  <rect x="88" y="120" width="544" height="320" rx="28" fill="white"/>
+  <rect x="120" y="154" width="212" height="18" rx="9" fill="#E0E7FF"/>
+  <rect x="120" y="188" width="176" height="14" rx="7" fill="#E5E7EB"/>
+  <rect x="120" y="214" width="236" height="14" rx="7" fill="#E5E7EB"/>
+  <rect x="120" y="240" width="198" height="14" rx="7" fill="#E5E7EB"/>
+
+  <rect x="390" y="162" width="192" height="226" rx="22" fill="#F8FAFC" stroke="#E5E7EB"/>
+  <rect x="414" y="188" width="144" height="18" rx="9" fill="#C7D2FE"/>
+  <rect x="414" y="220" width="96" height="14" rx="7" fill="#E5E7EB"/>
+  <rect x="414" y="246" width="122" height="14" rx="7" fill="#E5E7EB"/>
+
+  <rect x="414" y="286" width="144" height="70" rx="18" fill="#EEF2FF"/>
+  <circle cx="446" cy="321" r="14" fill="#4F46E5"/>
+  <rect x="470" y="309" width="72" height="10" rx="5" fill="#818CF8"/>
+  <rect x="470" y="327" width="56" height="10" rx="5" fill="#A5B4FC"/>
+
+  <rect x="120" y="292" width="220" height="116" rx="24" fill="#312E81"/>
+  <text x="146" y="340" fill="white" font-family="Segoe UI, Arial, sans-serif" font-size="46" font-weight="700">한글</text>
+  <text x="148" y="374" fill="#C7D2FE" font-family="Segoe UI, Arial, sans-serif" font-size="20">Korean Basics</text>
+
+  <rect x="498" y="96" width="132" height="44" rx="22" fill="white"/>
+  <text x="522" y="124" fill="#4338CA" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700">안녕하세요</text>
+
+  <rect x="82" y="440" width="556" height="56" rx="20" fill="white"/>
+  <circle cx="120" cy="468" r="14" fill="#10B981"/>
+  <rect x="146" y="458" width="118" height="10" rx="5" fill="#CBD5E1"/>
+  <rect x="146" y="476" width="82" height="10" rx="5" fill="#E5E7EB"/>
+
+  <circle cx="320" cy="468" r="14" fill="#F59E0B"/>
+  <rect x="346" y="458" width="118" height="10" rx="5" fill="#CBD5E1"/>
+  <rect x="346" y="476" width="82" height="10" rx="5" fill="#E5E7EB"/>
+
+  <circle cx="520" cy="468" r="14" fill="#EF4444"/>
+  <rect x="546" y="458" width="54" height="10" rx="5" fill="#CBD5E1"/>
+  <rect x="546" y="476" width="42" height="10" rx="5" fill="#E5E7EB"/>
+</svg>

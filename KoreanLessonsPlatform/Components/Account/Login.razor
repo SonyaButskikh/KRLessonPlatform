@@ -1,37 +1,339 @@
 ﻿@page "/login"
-@rendermode InteractiveServer
-@inject NavigationManager Nav
-@inject AppData Data
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using KoreanLessonsPlatform.Models
+@using KoreanLessonsPlatform.Services
+@inject UserService UserService
+@inject CurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
 
-<h3>Вход</h3>
+<div class="auth-page">
+    <div class="auth-shell">
+        <div class="auth-side auth-side-login">
+            <div class="badge-soft mb-3">Korean Learning Platform</div>
 
-<div style="max-width:300px;">
-    <input class="form-control" @bind="login" placeholder="Логин" />
-    <br />
-    <input class="form-control" @bind="password" type="password" placeholder="Пароль" />
-    <br />
-    <button class="btn btn-primary" @onclick="DoLogin">Войти</button>
+            <h1 class="auth-title">
+                Вход в систему
+            </h1>
 
-    <p style="color:red;">@error</p>
+            <p class="auth-subtitle">
+                Войдите в аккаунт, чтобы продолжить изучение корейского языка,
+                проходить тесты и отслеживать свой прогресс.
+            </p>
+
+            <div class="auth-feature-list">
+                <div class="auth-feature-item">Уроки и словарь в одном месте</div>
+                <div class="auth-feature-item">Тесты после каждого урока</div>
+                <div class="auth-feature-item">Прогресс обучения и история результатов</div>
+            </div>
+
+            <div class="auth-side-stats">
+                <div class="auth-stat-box">
+                    <div class="auth-stat-value">10</div>
+                    <div class="auth-stat-label">уроков</div>
+                </div>
+
+                <div class="auth-stat-box">
+                    <div class="auth-stat-value">10</div>
+                    <div class="auth-stat-label">тестов</div>
+                </div>
+
+                <div class="auth-stat-box">
+                    <div class="auth-stat-value">100+</div>
+                    <div class="auth-stat-label">слов</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="auth-card">
+            <div class="auth-card-badge">Login</div>
+            <h2 class="auth-card-title">Добро пожаловать</h2>
+            <p class="auth-card-text">
+                Введите логин и пароль для входа в систему.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(message))
+            {
+                <div class="alert alert-danger mb-3">@message</div>
+            }
+
+            <div class="mb-3">
+                <label class="form-label">Логин</label>
+                <input class="form-control auth-input" @bind="login" placeholder="Введите логин" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Пароль</label>
+                <input class="form-control auth-input" type="password" @bind="password" placeholder="Введите пароль" />
+            </div>
+
+            <button class="btn auth-primary-btn w-100 mb-3" @onclick="HandleLogin">
+                Войти
+            </button>
+
+            <div class="auth-bottom-links">
+                <span>Ещё нет аккаунта?</span>
+                <a href="/register">Регистрация</a>
+            </div>
+
+            <div class="auth-back-link">
+                <a href="/">← Вернуться на главную</a>
+            </div>
+        </div>
+    </div>
 </div>
 
-@code {
-    string login = "";
-    string password = "";
-    string error = "";
+<style>
+    .auth-page {
+        min-height: calc(100vh - 120px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem 0;
+    }
 
-    void DoLogin()
+    .auth-shell {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 1.5rem;
+        align-items: stretch;
+    }
+
+    .auth-side {
+        background: linear-gradient(135deg, #4338ca 0%, #5b4ff5 45%, #7c3aed 100%);
+        color: white;
+        border-radius: 28px;
+        padding: 2rem;
+        box-shadow: 0 24px 55px rgba(79, 70, 229, 0.18);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .auth-side-login {
+        position: relative;
+        overflow: hidden;
+    }
+
+        .auth-side-login::before {
+            content: "";
+            position: absolute;
+            width: 260px;
+            height: 260px;
+            right: -80px;
+            top: -60px;
+            background: radial-gradient(circle, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 70%);
+            pointer-events: none;
+        }
+
+    .auth-title {
+        font-size: 2.6rem;
+        line-height: 1.05;
+        font-weight: 800;
+        margin-bottom: 1rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .auth-subtitle {
+        font-size: 1rem;
+        line-height: 1.7;
+        color: rgba(255,255,255,0.92);
+        max-width: 620px;
+        margin-bottom: 1.5rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .auth-feature-list {
+        display: grid;
+        gap: 0.8rem;
+        margin-bottom: 1.5rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .auth-feature-item {
+        background: rgba(255,255,255,0.13);
+        border: 1px solid rgba(255,255,255,0.18);
+        border-radius: 16px;
+        padding: 0.9rem 1rem;
+        backdrop-filter: blur(6px);
+    }
+
+    .auth-side-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.85rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .auth-stat-box {
+        min-width: 110px;
+        background: rgba(255,255,255,0.13);
+        border: 1px solid rgba(255,255,255,0.18);
+        border-radius: 16px;
+        padding: 0.8rem 0.9rem;
+    }
+
+    .auth-stat-value {
+        font-size: 1.35rem;
+        font-weight: 800;
+        line-height: 1.1;
+    }
+
+    .auth-stat-label {
+        font-size: 0.88rem;
+        color: rgba(255,255,255,0.82);
+        margin-top: 0.2rem;
+    }
+
+    .auth-card {
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 28px;
+        padding: 2rem;
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .auth-card-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: fit-content;
+        padding: 0.45rem 0.8rem;
+        border-radius: 999px;
+        background: #eef2ff;
+        color: #4338ca;
+        border: 1px solid #c7d2fe;
+        font-weight: 700;
+        font-size: 0.85rem;
+        margin-bottom: 1rem;
+    }
+
+    .auth-card-title {
+        font-size: 2rem;
+        font-weight: 800;
+        color: #111827;
+        margin-bottom: 0.5rem;
+    }
+
+    .auth-card-text {
+        color: #6b7280;
+        margin-bottom: 1.25rem;
+    }
+
+    .auth-input {
+        min-height: 48px;
+        border-radius: 14px;
+        border: 1px solid #d1d5db;
+        padding: 0.75rem 0.95rem;
+        box-shadow: none;
+    }
+
+        .auth-input:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.12);
+        }
+
+    .auth-primary-btn {
+        min-height: 48px;
+        border: none;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #4338ca, #6d28d9);
+        color: white;
+        font-weight: 700;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+        .auth-primary-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 12px 24px rgba(79, 70, 229, 0.18);
+            color: white;
+        }
+
+    .auth-bottom-links {
+        display: flex;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+        color: #6b7280;
+        margin-bottom: 1rem;
+    }
+
+        .auth-bottom-links a,
+        .auth-back-link a {
+            color: #4338ca;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+            .auth-bottom-links a:hover,
+            .auth-back-link a:hover {
+                text-decoration: underline;
+            }
+
+    .auth-back-link {
+        color: #6b7280;
+        font-size: 0.95rem;
+    }
+
+    @@media (max-width: 991.98px) {
+        .auth-shell {
+            grid-template-columns: 1fr;
+        }
+
+        .auth-title {
+            font-size: 2.1rem;
+        }
+    }
+
+    @@media (max-width: 575.98px) {
+        .auth-side,
+        .auth-card {
+            padding: 1.35rem;
+            border-radius: 22px;
+        }
+
+        .auth-title {
+            font-size: 1.85rem;
+        }
+
+        .auth-card-title {
+            font-size: 1.6rem;
+        }
+    }
+</style>
+
+@code {
+    private string login = "";
+    private string password = "";
+    private string message = "";
+
+    private async Task HandleLogin()
     {
-        var user = Data.Users.FirstOrDefault(x => x.Login == login && x.Password == password);
+        message = string.Empty;
+
+        var user = await UserService.AuthenticateAsync(login, password);
+
         if (user == null)
         {
-            error = "Неверный логин или пароль";
+            message = "Неверный логин или пароль.";
             return;
         }
 
-        if (user.Role == "Teacher")
-            Nav.NavigateTo("/teacher");
+        await CurrentUserService.SetUserAsync(user);
+
+        if (user.Role == UserRole.Teacher)
+        {
+            NavigationManager.NavigateTo("/teacher", true);
+        }
         else
-            Nav.NavigateTo("/student");
+        {
+            NavigationManager.NavigateTo("/student", true);
+        }
     }
 }

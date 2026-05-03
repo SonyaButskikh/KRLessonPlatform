@@ -1,24 +1,114 @@
 ﻿@page "/lesson/{id:int}"
-@inject AppData Data
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using KoreanLessonsPlatform.Models
+@using KoreanLessonsPlatform.Services
+@inject LessonService LessonService
+@inject CurrentUserService CurrentUserService
+
+@if (isLoading)
+{
+    <div class="section-block">
+        <div class="page-title">Загрузка урока...</div>
+        <p class="page-subtitle">Подождите, пожалуйста.</p>
+    </div>
+}
+else if (lesson == null)
+{
+    <div class="section-block">
+        <div class="page-title">Урок не найден</div>
+        <div class="empty-state">
+            Урок с таким идентификатором не найден или был удалён.
+        </div>
+
+        <div class="hero-actions mt-4">
+            <a class="btn btn-outline-secondary" href="/">На главную</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="page-hero">
+        <div class="toolbar" style="margin-bottom: 0;">
+            <div>
+                <div class="badge-soft mb-3">Урок</div>
+                <div class="page-title">@lesson.Title</div>
+                <div class="page-subtitle">@lesson.Description</div>
+
+                <div class="metric-row">
+                    <div class="metric-pill">
+                        <div class="metric-pill-value">Theory</div>
+                        <div class="metric-pill-label">Изучение материала</div>
+                    </div>
+                    <div class="metric-pill">
+                        <div class="metric-pill-value">Practice</div>
+                        <div class="metric-pill-label">Переход к тесту</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="toolbar-right">
+                @if (CurrentUserService.CurrentUser?.Role == UserRole.Teacher)
+                {
+                    <a class="btn btn-light" href="/teacher">Назад в панель</a>
+                }
+                else
+                {
+                    <a class="btn btn-light" href="/student">Назад в кабинет</a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="section-block">
+        <div class="section-title">Содержание урока</div>
+        <div class="content-prose">
+            @lesson.Content
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="lesson-highlight-card">
+            <div class="card-title-custom">Как работать с уроком</div>
+            <div class="card-text-custom">
+                Сначала внимательно прочитайте материал, обратите внимание на новые слова и выражения,
+                а затем закрепите знания через тестирование.
+            </div>
+        </div>
+
+        <div class="lesson-highlight-card">
+            <div class="card-title-custom">Что дальше</div>
+            <div class="card-text-custom">
+                После изучения этого урока вы можете пройти тест, чтобы проверить понимание темы
+                и сохранить результат в личной истории.
+            </div>
+        </div>
+    </div>
+
+    <div class="hero-actions mt-4">
+        <a class="btn btn-primary" href="/test/@id">Пройти тест</a>
+
+        @if (CurrentUserService.CurrentUser?.Role == UserRole.Teacher)
+        {
+            <a class="btn btn-outline-secondary" href="/teacher">Вернуться в панель преподавателя</a>
+        }
+        else
+        {
+            <a class="btn btn-outline-secondary" href="/student">Вернуться в кабинет ученика</a>
+        }
+    </div>
+}
 
 @code {
     [Parameter]
     public int id { get; set; }
 
-    Lesson? lesson;
+    private Lesson? lesson;
+    private bool isLoading = true;
 
-    protected override void OnInitialized()
+    protected override async Task OnParametersSetAsync()
     {
-        lesson = Data.Lessons.FirstOrDefault(x => x.Id == id);
+        await CurrentUserService.LoadUserAsync();
+        lesson = await LessonService.GetByIdAsync(id);
+        isLoading = false;
     }
-}
-
-@if (lesson == null)
-{
-    <p>Урок не найден.</p>
-}
-else
-{
-    <h2>@lesson.Title</h2>
-    <div style="white-space: pre-line;">@lesson.Content</div>
 }

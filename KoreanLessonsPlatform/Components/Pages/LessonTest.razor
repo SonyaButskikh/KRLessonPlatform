@@ -1,0 +1,207 @@
+﻿@page "/test/{lessonId:int}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using KoreanLessonsPlatform.Models
+@using KoreanLessonsPlatform.Services
+@inject TestService TestService
+@inject CurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
+
+@if (isLoading)
+{
+    <div class="section-block">
+        <div class="page-title">Тестирование</div>
+        <p class="page-subtitle">Загрузка теста...</p>
+    </div>
+}
+else if (test == null)
+{
+    <div class="section-block">
+        <div class="page-title">Тестирование</div>
+        <div class="empty-state">
+            Для этого урока тест пока не создан.
+        </div>
+    </div>
+}
+else if (isSubmitted)
+{
+    <div class="page-hero">
+        <div class="badge-soft mb-3">Result</div>
+        <div class="page-title">Результат теста</div>
+        <div class="page-subtitle">Проверка завершена. Ниже показан ваш итог по теме.</div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Название теста</div>
+            <div class="stat-value">@test.Title</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Правильных ответов</div>
+            <div class="stat-value">@correctAnswers / @test.Questions.Count</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Результат</div>
+            <div class="stat-value">@GetPercent()%</div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="lesson-highlight-card">
+            <div class="card-title-custom">Итог</div>
+            <div class="card-text-custom">
+                @result
+            </div>
+        </div>
+
+        <div class="lesson-highlight-card">
+            <div class="card-title-custom">Следующий шаг</div>
+            <div class="card-text-custom">
+                Вернитесь к уроку, повторите материал и попробуйте пройти тест ещё раз,
+                если хотите улучшить результат.
+            </div>
+        </div>
+    </div>
+
+    <div class="hero-actions mt-4">
+        <a href="/student" class="btn btn-primary">Вернуться в кабинет</a>
+        <a href="/lesson/@lessonId" class="btn btn-outline-secondary">Назад к уроку</a>
+    </div>
+}
+else
+{
+    <div class="page-hero">
+        <div class="badge-soft mb-3">Test</div>
+        <div class="page-title">Тестирование</div>
+        <div class="page-subtitle">
+            <b>@test.Title</b>. Выберите по одному ответу для каждого вопроса и нажмите кнопку проверки.
+        </div>
+
+        <div class="metric-row">
+            <div class="metric-pill">
+                <div class="metric-pill-value">@test.Questions.Count</div>
+                <div class="metric-pill-label">вопросов в тесте</div>
+            </div>
+        </div>
+    </div>
+
+    @foreach (var question in test.Questions)
+    {
+        var groupName = $"question_{question.Id}";
+
+        <div class="test-question">
+            <div class="toolbar" style="margin-bottom: 1rem;">
+                <div class="badge-soft">Вопрос</div>
+                <span class="status-chip status-neutral">Один правильный ответ</span>
+            </div>
+
+            <div class="card-title-custom mb-3">@question.Text</div>
+
+            @foreach (var option in question.Options)
+            {
+                var inputId = $"q{question.Id}_o{option.Id}";
+                var isChecked = answers.ContainsKey(question.Id) && answers[question.Id] == option.Id;
+
+                <label class="test-option" for="@inputId">
+                    <input id="@inputId"
+                           type="radio"
+                           name="@groupName"
+                           value="@option.Id"
+                           checked="@isChecked"
+                           @onchange="@(() => SelectAnswer(question.Id, option.Id))" />
+                    <span>@option.Text</span>
+                </label>
+            }
+        </div>
+    }
+
+    <div class="hero-actions">
+        <button class="btn btn-success" @onclick="CheckAnswers">Проверить ответы</button>
+        <a href="/lesson/@lessonId" class="btn btn-outline-secondary">Назад к уроку</a>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(validationMessage))
+    {
+        <div class="alert alert-warning mt-4">@validationMessage</div>
+    }
+}
+
+@code {
+    [Parameter]
+    public int lessonId { get; set; }
+
+    private KoreanLessonsPlatform.Models.Test? test;
+    private Dictionary<int, int> answers = new();
+    private string result = string.Empty;
+    private string validationMessage = string.Empty;
+    private bool isLoading = true;
+    private bool isSubmitted = false;
+    private int correctAnswers = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CurrentUserService.LoadUserAsync();
+
+        var user = CurrentUserService.CurrentUser;
+        if (user == null)
+        {
+            NavigationManager.NavigateTo("/login", true);
+            return;
+        }
+
+        test = await TestService.GetByLessonIdAsync(lessonId);
+        isLoading = false;
+    }
+
+    private void SelectAnswer(int questionId, int optionId)
+    {
+        answers[questionId] = optionId;
+        validationMessage = string.Empty;
+    }
+
+    private async Task CheckAnswers()
+    {
+        if (test == null || CurrentUserService.CurrentUser == null)
+            return;
+
+        if (answers.Count < test.Questions.Count)
+        {
+            validationMessage = "Пожалуйста, ответьте на все вопросы перед проверкой.";
+            return;
+        }
+
+        correctAnswers = 0;
+
+        foreach (var question in test.Questions)
+        {
+            if (answers.TryGetValue(question.Id, out var selectedOptionId))
+            {
+                var correctOption = question.Options.FirstOrDefault(o => o.IsCorrect);
+                if (correctOption != null && correctOption.Id == selectedOptionId)
+                {
+                    correctAnswers++;
+                }
+            }
+        }
+
+        result = $"Вы ответили правильно на {correctAnswers} из {test.Questions.Count} вопрос(ов).";
+
+        await TestService.SaveResultAsync(
+            CurrentUserService.CurrentUser.Id,
+            test.Id,
+            correctAnswers,
+            test.Questions.Count
+        );
+
+        isSubmitted = true;
+    }
+
+    private int GetPercent()
+    {
+        if (test == null || test.Questions.Count == 0)
+            return 0;
+
+        return (int)Math.Round((double)correctAnswers * 100 / test.Questions.Count);
+    }
+}

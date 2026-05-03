@@ -1,44 +1,1004 @@
 ﻿@page "/teacher"
-@inject AppData Data
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using System.ComponentModel.DataAnnotations
+@using KoreanLessonsPlatform.Models
+@using KoreanLessonsPlatform.Services
+@inject LessonService LessonService
+@inject WordService WordService
+@inject TestService TestService
+@inject ConsultationService ConsultationService
+@inject CurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
 
-<h2>Кабинет преподавателя</h2>
-
-<h3>Создать новый урок</h3>
-
-<input class="form-control" @bind="title" placeholder="Название урока" />
-<br />
-<textarea class="form-control" @bind="content" placeholder="Содержимое урока" style="height:150px;"></textarea>
-<br />
-
-<button class="btn btn-success" @onclick="AddLesson">Добавить</button>
-
-<h3>Существующие уроки</h3>
-
-@foreach (var lesson in Data.Lessons)
+@if (isLoading)
 {
-    <div class="lesson-card">
-        <b>@lesson.Title</b><br />
-        <a href="/lesson/@lesson.Id">Открыть</a>
+    <div class="section-block">
+        <div class="page-title">Панель преподавателя</div>
+        <p class="page-subtitle">Загрузка данных...</p>
+    </div>
+}
+else
+{
+    <div class="toolbar">
+        <div>
+            <div class="page-title">Панель преподавателя</div>
+            <div class="page-subtitle">
+                Добро пожаловать, <b>@CurrentUserService.CurrentUser?.FullName</b>. Здесь вы можете управлять уроками, словарём, тестами и заявками на консультации.
+            </div>
+        </div>
+
+        <div class="toolbar-right">
+            <button class="btn btn-outline-danger" @onclick="Logout">Выйти</button>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Всего уроков</div>
+            <div class="stat-value">@lessons.Count</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Слов в словаре</div>
+            <div class="stat-value">@words.Count</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Тестов создано</div>
+            <div class="stat-value">@tests.Count</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Заявок на консультации</div>
+            <div class="stat-value">@consultationRequests.Count</div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert @messageCssClass mb-section">@message</div>
+    }
+
+    <div class="section-block">
+        <div class="section-title">Заявки на консультации</div>
+        <div class="text-muted-custom mb-3">
+            Здесь отображаются заявки учеников на персональную помощь. Преподаватель может принять, завершить или отменить заявку.
+        </div>
+
+        @if (consultationRequests.Count == 0)
+        {
+            <div class="empty-state">Заявок на консультации пока нет.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Дата</th>
+                            <th>Ученик</th>
+                            <th>Тема</th>
+                            <th>Комментарий</th>
+                            <th>Консультант</th>
+                            <th>Статус</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var request in consultationRequests)
+                        {
+                            <tr>
+                                <td>@request.CreatedAt.ToString("g")</td>
+                                <td>
+                                    <b>@(request.Student?.FullName ?? "Ученик не найден")</b>
+                                </td>
+                                <td>@request.Topic</td>
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(request.Comment))
+                                    {
+                                        <span class="text-muted-custom">Без комментария</span>
+                                    }
+                                    else
+                                    {
+                                        @request.Comment
+                                    }
+                                </td>
+                                <td>
+                                    <b>@request.ConsultantName</b>
+                                    <div class="text-muted-custom">@request.ConsultantSpecialization</div>
+                                </td>
+                                <td>
+                                    <span class="status-chip @GetConsultationStatusCssClass(request.Status)">
+                                        @GetConsultationStatusText(request.Status)
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button class="btn btn-outline-secondary btn-sm"
+                                                @onclick="() => UpdateConsultationStatus(request.Id, ConsultationStatus.Accepted)">
+                                            Принять
+                                        </button>
+
+                                        <button class="btn btn-outline-secondary btn-sm"
+                                                @onclick="() => UpdateConsultationStatus(request.Id, ConsultationStatus.Completed)">
+                                            Завершить
+                                        </button>
+
+                                        <button class="btn btn-danger btn-sm"
+                                                @onclick="() => UpdateConsultationStatus(request.Id, ConsultationStatus.Cancelled)">
+                                            Отменить
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="grid-2 mb-section">
+        <div class="section-block">
+            <div class="section-title">Создать новый урок</div>
+
+            <EditForm Model="@lessonForm" OnValidSubmit="AddLesson">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger mb-3" />
+
+                <div class="mb-3">
+                    <label>Название урока</label>
+                    <InputText class="form-control" @bind-Value="lessonForm.Title" />
+                    <ValidationMessage For="@(() => lessonForm.Title)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Описание урока</label>
+                    <InputTextArea class="form-control" @bind-Value="lessonForm.Description" rows="4" />
+                    <ValidationMessage For="@(() => lessonForm.Description)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Содержимое урока</label>
+                    <InputTextArea class="form-control" @bind-Value="lessonForm.Content" rows="6" />
+                    <ValidationMessage For="@(() => lessonForm.Content)" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-success">Добавить урок</button>
+            </EditForm>
+        </div>
+
+        <div class="section-block">
+            <div class="section-title">Добавить слово</div>
+
+            <EditForm Model="@wordForm" OnValidSubmit="AddWord">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger mb-3" />
+
+                <div class="mb-3">
+                    <label>Корейское слово</label>
+                    <InputText class="form-control" @bind-Value="wordForm.Korean" />
+                    <ValidationMessage For="@(() => wordForm.Korean)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Перевод</label>
+                    <InputText class="form-control" @bind-Value="wordForm.Translation" />
+                    <ValidationMessage For="@(() => wordForm.Translation)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Пример использования</label>
+                    <InputTextArea class="form-control" @bind-Value="wordForm.Example" rows="4" />
+                    <ValidationMessage For="@(() => wordForm.Example)" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-primary">Добавить слово</button>
+            </EditForm>
+        </div>
+    </div>
+
+    @if (isEditingLesson)
+    {
+        <div class="section-block">
+            <div class="section-title">Редактирование урока</div>
+
+            <EditForm Model="@editLessonForm" OnValidSubmit="SaveLessonEdit">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger mb-3" />
+
+                <div class="mb-3">
+                    <label>Название урока</label>
+                    <InputText class="form-control" @bind-Value="editLessonForm.Title" />
+                    <ValidationMessage For="@(() => editLessonForm.Title)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Описание урока</label>
+                    <InputTextArea class="form-control" @bind-Value="editLessonForm.Description" rows="4" />
+                    <ValidationMessage For="@(() => editLessonForm.Description)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Содержимое урока</label>
+                    <InputTextArea class="form-control" @bind-Value="editLessonForm.Content" rows="6" />
+                    <ValidationMessage For="@(() => editLessonForm.Content)" class="text-danger" />
+                </div>
+
+                <div class="toolbar">
+                    <div class="toolbar-left">
+                        <button type="submit" class="btn btn-warning">Сохранить изменения</button>
+                    </div>
+                    <div class="toolbar-right">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CancelLessonEdit">Отмена</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    @if (isEditingWord)
+    {
+        <div class="section-block">
+            <div class="section-title">Редактирование слова</div>
+
+            <EditForm Model="@editWordForm" OnValidSubmit="SaveWordEdit">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger mb-3" />
+
+                <div class="mb-3">
+                    <label>Корейское слово</label>
+                    <InputText class="form-control" @bind-Value="editWordForm.Korean" />
+                    <ValidationMessage For="@(() => editWordForm.Korean)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Перевод</label>
+                    <InputText class="form-control" @bind-Value="editWordForm.Translation" />
+                    <ValidationMessage For="@(() => editWordForm.Translation)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Пример использования</label>
+                    <InputTextArea class="form-control" @bind-Value="editWordForm.Example" rows="4" />
+                    <ValidationMessage For="@(() => editWordForm.Example)" class="text-danger" />
+                </div>
+
+                <div class="toolbar">
+                    <div class="toolbar-left">
+                        <button type="submit" class="btn btn-warning">Сохранить</button>
+                    </div>
+                    <div class="toolbar-right">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CancelWordEdit">Отмена</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    <div class="section-block">
+        <div class="section-title">Создать тест</div>
+
+        <EditForm Model="@testForm" OnValidSubmit="AddTest">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger mb-3" />
+
+            <div class="grid-2">
+                <div class="mb-3">
+                    <label>Урок</label>
+                    <InputSelect class="form-select" @bind-Value="testForm.LessonId">
+                        <option value="0">Выберите урок</option>
+                        @foreach (var lesson in lessons)
+                        {
+                            <option value="@lesson.Id">@lesson.Title</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="@(() => testForm.LessonId)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Название теста</label>
+                    <InputText class="form-control" @bind-Value="testForm.Title" />
+                    <ValidationMessage For="@(() => testForm.Title)" class="text-danger" />
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label>Текст вопроса</label>
+                <InputText class="form-control" @bind-Value="testForm.QuestionText" />
+                <ValidationMessage For="@(() => testForm.QuestionText)" class="text-danger" />
+            </div>
+
+            <div class="grid-3">
+                <div class="mb-3">
+                    <label>Вариант 1</label>
+                    <InputText class="form-control" @bind-Value="testForm.Option1" />
+                    <ValidationMessage For="@(() => testForm.Option1)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Вариант 2</label>
+                    <InputText class="form-control" @bind-Value="testForm.Option2" />
+                    <ValidationMessage For="@(() => testForm.Option2)" class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Вариант 3</label>
+                    <InputText class="form-control" @bind-Value="testForm.Option3" />
+                    <ValidationMessage For="@(() => testForm.Option3)" class="text-danger" />
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label>Номер правильного варианта</label>
+                <InputSelect class="form-select" @bind-Value="testForm.CorrectOptionNumber">
+                    <option value="1">Вариант 1</option>
+                    <option value="2">Вариант 2</option>
+                    <option value="3">Вариант 3</option>
+                </InputSelect>
+                <ValidationMessage For="@(() => testForm.CorrectOptionNumber)" class="text-danger" />
+            </div>
+
+            <button type="submit" class="btn btn-warning">Создать тест</button>
+        </EditForm>
+    </div>
+
+    @if (isEditingTest)
+    {
+        <div class="section-block">
+            <div class="section-title">Редактирование теста</div>
+
+            <EditForm Model="@editTestForm" OnValidSubmit="SaveTestEdit">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger mb-3" />
+
+                <div class="grid-2">
+                    <div class="mb-3">
+                        <label>Урок</label>
+                        <InputSelect class="form-select" @bind-Value="editTestForm.LessonId">
+                            <option value="0">Выберите урок</option>
+                            @foreach (var lesson in lessons)
+                            {
+                                <option value="@lesson.Id">@lesson.Title</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => editTestForm.LessonId)" class="text-danger" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Название теста</label>
+                        <InputText class="form-control" @bind-Value="editTestForm.Title" />
+                        <ValidationMessage For="@(() => editTestForm.Title)" class="text-danger" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label>Текст вопроса</label>
+                    <InputText class="form-control" @bind-Value="editTestForm.QuestionText" />
+                    <ValidationMessage For="@(() => editTestForm.QuestionText)" class="text-danger" />
+                </div>
+
+                <div class="grid-3">
+                    <div class="mb-3">
+                        <label>Вариант 1</label>
+                        <InputText class="form-control" @bind-Value="editTestForm.Option1" />
+                        <ValidationMessage For="@(() => editTestForm.Option1)" class="text-danger" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Вариант 2</label>
+                        <InputText class="form-control" @bind-Value="editTestForm.Option2" />
+                        <ValidationMessage For="@(() => editTestForm.Option2)" class="text-danger" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Вариант 3</label>
+                        <InputText class="form-control" @bind-Value="editTestForm.Option3" />
+                        <ValidationMessage For="@(() => editTestForm.Option3)" class="text-danger" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label>Номер правильного варианта</label>
+                    <InputSelect class="form-select" @bind-Value="editTestForm.CorrectOptionNumber">
+                        <option value="1">Вариант 1</option>
+                        <option value="2">Вариант 2</option>
+                        <option value="3">Вариант 3</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => editTestForm.CorrectOptionNumber)" class="text-danger" />
+                </div>
+
+                <div class="toolbar">
+                    <div class="toolbar-left">
+                        <button type="submit" class="btn btn-warning">Сохранить изменения</button>
+                    </div>
+                    <div class="toolbar-right">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CancelTestEdit">Отмена</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    <div class="section-block">
+        <div class="section-title">Существующие уроки</div>
+
+        @if (lessons.Count == 0)
+        {
+            <div class="empty-state">Уроков пока нет.</div>
+        }
+        else
+        {
+            <div class="grid-auto">
+                @foreach (var lesson in lessons)
+                {
+                    <div class="lesson-card">
+                        <div class="badge-soft mb-3">Урок</div>
+                        <div class="lesson-card-title">@lesson.Title</div>
+                        <div class="lesson-card-text">@lesson.Description</div>
+
+                        <div class="toolbar">
+                            <div class="toolbar-left">
+                                <a class="btn btn-primary" href="/lesson/@lesson.Id">Открыть</a>
+                                <button class="btn btn-outline-secondary" @onclick="() => StartLessonEdit(lesson)">Редактировать</button>
+                            </div>
+                            <div class="toolbar-right">
+                                <button class="btn btn-danger" @onclick="() => DeleteLesson(lesson.Id)">Удалить</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="section-block">
+        <div class="section-title">Словарь</div>
+
+        @if (words.Count == 0)
+        {
+            <div class="empty-state">Словарь пуст.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Слово</th>
+                            <th>Перевод</th>
+                            <th>Пример</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var word in words)
+                        {
+                            <tr>
+                                <td>@word.Korean</td>
+                                <td>@word.Translation</td>
+                                <td>@word.Example</td>
+                                <td>
+                                    <button class="btn btn-outline-secondary btn-sm me-2"
+                                            @onclick="() => StartWordEdit(word)">
+                                        Редактировать
+                                    </button>
+
+                                    <button class="btn btn-danger btn-sm"
+                                            @onclick="() => DeleteWord(word.Id)">
+                                        Удалить
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="section-block">
+        <div class="section-title">Тесты</div>
+
+        @if (tests.Count == 0)
+        {
+            <div class="empty-state">Тестов пока нет.</div>
+        }
+        else
+        {
+            <div class="grid-auto">
+                @foreach (var test in tests)
+                {
+                    var lessonTitle = lessons.FirstOrDefault(l => l.Id == test.LessonId)?.Title ?? $"Урок #{test.LessonId}";
+
+                    <div class="test-card">
+                        <div class="badge-soft mb-3">Тест</div>
+                        <div class="card-title-custom">@test.Title</div>
+                        <div class="card-text-custom">Урок: <b>@lessonTitle</b></div>
+                        <div class="card-text-custom">Вопросов: <b>@test.Questions.Count</b></div>
+
+                        <div class="toolbar">
+                            <div class="toolbar-left">
+                                <button class="btn btn-outline-secondary" @onclick="() => StartTestEdit(test.Id)">Редактировать</button>
+                            </div>
+                            <div class="toolbar-right">
+                                <button class="btn btn-danger" @onclick="() => DeleteTest(test.Id)">Удалить тест</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
     </div>
 }
 
 @code {
-    string title = "";
-    string content = "";
+    private List<Lesson> lessons = new();
+    private List<Word> words = new();
+    private List<KoreanLessonsPlatform.Models.Test> tests = new();
+    private List<ConsultationRequest> consultationRequests = new();
 
-    void AddLesson()
+    private LessonFormModel lessonForm = new();
+    private WordFormModel wordForm = new();
+    private TestFormModel testForm = new();
+
+    private bool isEditingLesson = false;
+    private int editLessonId;
+    private LessonFormModel editLessonForm = new();
+
+    private bool isEditingWord = false;
+    private int editWordId;
+    private WordFormModel editWordForm = new();
+
+    private bool isEditingTest = false;
+    private int editTestId;
+    private TestFormModel editTestForm = new();
+
+    private bool isLoading = true;
+    private string message = string.Empty;
+    private string messageCssClass = "alert-info";
+
+    protected override async Task OnInitializedAsync()
     {
-        if (string.IsNullOrWhiteSpace(title)) return;
-
-        Data.Lessons.Add(new Lesson
+        try
         {
-            Id = Data.Lessons.Count + 1,
-            Title = title,
-            Description = "Новый урок",
-            Content = content
-        });
+            await CurrentUserService.LoadUserAsync();
 
-        title = "";
-        content = "";
+            var user = CurrentUserService.CurrentUser;
+
+            if (user == null || user.Role != UserRole.Teacher)
+            {
+                NavigationManager.NavigateTo("/login", true);
+                return;
+            }
+
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadData()
+    {
+        lessons = await LessonService.GetAllAsync();
+        words = await WordService.GetAllAsync();
+        tests = await TestService.GetAllAsync();
+        consultationRequests = await ConsultationService.GetAllRequestsAsync();
+
+        if (lessons.Any() && testForm.LessonId == 0)
+            testForm.LessonId = lessons.First().Id;
+
+        if (lessons.Any() && editTestForm.LessonId == 0)
+            editTestForm.LessonId = lessons.First().Id;
+    }
+
+    private async Task UpdateConsultationStatus(int requestId, ConsultationStatus status)
+    {
+        try
+        {
+            await ConsultationService.UpdateStatusAsync(requestId, status);
+            SetSuccessMessage("Статус заявки обновлён.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private string GetConsultationStatusText(ConsultationStatus status)
+    {
+        return status switch
+        {
+            ConsultationStatus.New => "Новая",
+            ConsultationStatus.Accepted => "Принята",
+            ConsultationStatus.Completed => "Завершена",
+            ConsultationStatus.Cancelled => "Отменена",
+            _ => "Неизвестно"
+        };
+    }
+
+    private string GetConsultationStatusCssClass(ConsultationStatus status)
+    {
+        return status switch
+        {
+            ConsultationStatus.New => "status-warning",
+            ConsultationStatus.Accepted => "status-success",
+            ConsultationStatus.Completed => "status-success",
+            ConsultationStatus.Cancelled => "status-neutral",
+            _ => "status-neutral"
+        };
+    }
+
+    private async Task AddLesson()
+    {
+        try
+        {
+            await LessonService.AddAsync(new Lesson
+            {
+                Title = lessonForm.Title.Trim(),
+                Description = lessonForm.Description?.Trim() ?? string.Empty,
+                Content = lessonForm.Content?.Trim() ?? string.Empty
+            });
+
+            lessonForm = new LessonFormModel();
+            SetSuccessMessage("Урок добавлен.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private void StartLessonEdit(Lesson lesson)
+    {
+        isEditingLesson = true;
+        editLessonId = lesson.Id;
+        editLessonForm = new LessonFormModel
+        {
+            Title = lesson.Title,
+            Description = lesson.Description,
+            Content = lesson.Content
+        };
+
+        ClearMessage();
+    }
+
+    private async Task SaveLessonEdit()
+    {
+        try
+        {
+            await LessonService.UpdateAsync(new Lesson
+            {
+                Id = editLessonId,
+                Title = editLessonForm.Title.Trim(),
+                Description = editLessonForm.Description?.Trim() ?? string.Empty,
+                Content = editLessonForm.Content?.Trim() ?? string.Empty
+            });
+
+            CancelLessonEdit();
+            SetSuccessMessage("Урок обновлён.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private void CancelLessonEdit()
+    {
+        isEditingLesson = false;
+        editLessonId = 0;
+        editLessonForm = new LessonFormModel();
+    }
+
+    private async Task AddWord()
+    {
+        try
+        {
+            await WordService.AddAsync(new Word
+            {
+                Korean = wordForm.Korean.Trim(),
+                Translation = wordForm.Translation.Trim(),
+                Example = string.IsNullOrWhiteSpace(wordForm.Example) ? null : wordForm.Example.Trim()
+            });
+
+            wordForm = new WordFormModel();
+            SetSuccessMessage("Слово добавлено.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private void StartWordEdit(Word word)
+    {
+        isEditingWord = true;
+        editWordId = word.Id;
+        editWordForm = new WordFormModel
+        {
+            Korean = word.Korean,
+            Translation = word.Translation,
+            Example = word.Example ?? string.Empty
+        };
+
+        ClearMessage();
+    }
+
+    private async Task SaveWordEdit()
+    {
+        try
+        {
+            await WordService.UpdateAsync(new Word
+            {
+                Id = editWordId,
+                Korean = editWordForm.Korean.Trim(),
+                Translation = editWordForm.Translation.Trim(),
+                Example = string.IsNullOrWhiteSpace(editWordForm.Example) ? null : editWordForm.Example.Trim()
+            });
+
+            CancelWordEdit();
+            SetSuccessMessage("Слово обновлено.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private void CancelWordEdit()
+    {
+        isEditingWord = false;
+        editWordId = 0;
+        editWordForm = new WordFormModel();
+    }
+
+    private async Task AddTest()
+    {
+        try
+        {
+            await TestService.AddSimpleTestAsync(
+                testForm.LessonId,
+                testForm.Title.Trim(),
+                testForm.QuestionText.Trim(),
+                testForm.Option1.Trim(),
+                testForm.Option2.Trim(),
+                testForm.Option3.Trim(),
+                testForm.CorrectOptionNumber);
+
+            var selectedLessonId = testForm.LessonId;
+
+            testForm = new TestFormModel
+            {
+                LessonId = selectedLessonId,
+                CorrectOptionNumber = 1
+            };
+
+            SetSuccessMessage("Тест создан.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private async Task StartTestEdit(int testId)
+    {
+        try
+        {
+            var test = await TestService.GetByIdAsync(testId);
+            if (test == null)
+            {
+                SetErrorMessage("Тест не найден.");
+                return;
+            }
+
+            var question = test.Questions.FirstOrDefault();
+            var options = question?.Options.OrderBy(o => o.Id).ToList() ?? new List<AnswerOption>();
+
+            isEditingTest = true;
+            editTestId = test.Id;
+            editTestForm = new TestFormModel
+            {
+                LessonId = test.LessonId,
+                Title = test.Title,
+                QuestionText = question?.Text ?? string.Empty,
+                Option1 = options.Count > 0 ? options[0].Text : string.Empty,
+                Option2 = options.Count > 1 ? options[1].Text : string.Empty,
+                Option3 = options.Count > 2 ? options[2].Text : string.Empty,
+                CorrectOptionNumber = 1
+            };
+
+            for (int i = 0; i < options.Count; i++)
+            {
+                if (options[i].IsCorrect)
+                {
+                    editTestForm.CorrectOptionNumber = i + 1;
+                    break;
+                }
+            }
+
+            ClearMessage();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private async Task SaveTestEdit()
+    {
+        try
+        {
+            await TestService.UpdateSimpleTestAsync(
+                editTestId,
+                editTestForm.LessonId,
+                editTestForm.Title.Trim(),
+                editTestForm.QuestionText.Trim(),
+                editTestForm.Option1.Trim(),
+                editTestForm.Option2.Trim(),
+                editTestForm.Option3.Trim(),
+                editTestForm.CorrectOptionNumber);
+
+            CancelTestEdit();
+            SetSuccessMessage("Тест обновлён.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private void CancelTestEdit()
+    {
+        isEditingTest = false;
+        editTestId = 0;
+        editTestForm = new TestFormModel();
+    }
+
+    private async Task DeleteLesson(int id)
+    {
+        try
+        {
+            await LessonService.DeleteAsync(id);
+            SetSuccessMessage("Урок удалён.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private async Task DeleteWord(int id)
+    {
+        try
+        {
+            await WordService.DeleteAsync(id);
+            SetSuccessMessage("Слово удалено.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private async Task DeleteTest(int id)
+    {
+        try
+        {
+            await TestService.DeleteTestAsync(id);
+            SetSuccessMessage("Тест удалён.");
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+    }
+
+    private async Task Logout()
+    {
+        await CurrentUserService.LogoutAsync();
+        NavigationManager.NavigateTo("/login", true);
+    }
+
+    private void SetSuccessMessage(string text)
+    {
+        message = text;
+        messageCssClass = "alert-success";
+    }
+
+    private void SetErrorMessage(string text)
+    {
+        message = text;
+        messageCssClass = "alert-danger";
+    }
+
+    private void ClearMessage()
+    {
+        message = string.Empty;
+        messageCssClass = "alert-info";
+    }
+
+    private string GetReadableErrorMessage(Exception ex)
+    {
+        if (ex is ValidationException validationException)
+            return validationException.Message;
+
+        if (ex is UnauthorizedAccessException unauthorizedAccessException)
+            return unauthorizedAccessException.Message;
+
+        return "Произошла ошибка при выполнении операции.";
+    }
+
+    public class LessonFormModel
+    {
+        [Required(ErrorMessage = "Введите название урока.")]
+        [StringLength(200, ErrorMessage = "Название урока не должно превышать 200 символов.")]
+        public string Title { get; set; } = string.Empty;
+
+        [StringLength(500, ErrorMessage = "Описание не должно превышать 500 символов.")]
+        public string Description { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите содержимое урока.")]
+        public string Content { get; set; } = string.Empty;
+    }
+
+    public class WordFormModel
+    {
+        [Required(ErrorMessage = "Введите корейское слово.")]
+        [StringLength(100, ErrorMessage = "Слово не должно превышать 100 символов.")]
+        public string Korean { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите перевод.")]
+        [StringLength(200, ErrorMessage = "Перевод не должен превышать 200 символов.")]
+        public string Translation { get; set; } = string.Empty;
+
+        [StringLength(500, ErrorMessage = "Пример не должен превышать 500 символов.")]
+        public string Example { get; set; } = string.Empty;
+    }
+
+    public class TestFormModel
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Выберите урок.")]
+        public int LessonId { get; set; }
+
+        [Required(ErrorMessage = "Введите название теста.")]
+        [StringLength(200, ErrorMessage = "Название теста не должно превышать 200 символов.")]
+        public string Title { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите текст вопроса.")]
+        [StringLength(500, ErrorMessage = "Вопрос не должен превышать 500 символов.")]
+        public string QuestionText { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите первый вариант ответа.")]
+        [StringLength(200, ErrorMessage = "Вариант ответа не должен превышать 200 символов.")]
+        public string Option1 { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите второй вариант ответа.")]
+        [StringLength(200, ErrorMessage = "Вариант ответа не должен превышать 200 символов.")]
+        public string Option2 { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите третий вариант ответа.")]
+        [StringLength(200, ErrorMessage = "Вариант ответа не должен превышать 200 символов.")]
+        public string Option3 { get; set; } = string.Empty;
+
+        [Range(1, 3, ErrorMessage = "Выберите корректный правильный вариант.")]
+        public int CorrectOptionNumber { get; set; } = 1;
     }
 }

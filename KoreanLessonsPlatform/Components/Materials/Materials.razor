@@ -1,0 +1,241 @@
+﻿@page "/materials"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using KoreanLessonsPlatform.Models
+@using KoreanLessonsPlatform.Services
+@inject MaterialService MaterialService
+@inject CurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
+
+<div class="page-hero">
+    <div class="badge-soft mb-3">Theory</div>
+    <div class="page-title">Теория и справочник</div>
+    <div class="page-subtitle">
+        Краткие учебные материалы по корейскому языку: алфавит, грамматика,
+        полезные фразы, числа и базовые правила.
+    </div>
+
+    <div class="page-hero-meta">
+        <span class="badge-soft">Алфавит</span>
+        <span class="badge-soft">Грамматика</span>
+        <span class="badge-soft">Фразы</span>
+        <span class="badge-soft">Числа</span>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="section-block">
+        <div class="page-subtitle">Загрузка справочника...</div>
+    </div>
+}
+else
+{
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Материалов</div>
+            <div class="stat-value">@materials.Count</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Категорий</div>
+            <div class="stat-value">@categories.Count</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Найдено</div>
+            <div class="stat-value">@filteredMaterials.Count</div>
+        </div>
+    </div>
+
+    <div class="section-block">
+        <div class="search-shell">
+            <div>
+                <div class="section-title mb-2">Поиск по справочнику</div>
+                <div class="text-muted-custom">
+                    Можно искать по названию, категории, уровню или содержанию материала.
+                </div>
+            </div>
+
+            <div class="search-input-wrap">
+                <input class="form-control"
+                       placeholder="Например: частицы, алфавит, числа..."
+                       @bind="searchText"
+                       @bind:event="oninput" />
+            </div>
+        </div>
+
+        <div class="materials-category-row mt-4">
+            <button class="@GetCategoryButtonClass(string.Empty)"
+                    @onclick="() => SelectCategory(string.Empty)">
+                Все материалы
+            </button>
+
+            @foreach (var category in categories)
+            {
+                <button class="@GetCategoryButtonClass(category)"
+                        @onclick="() => SelectCategory(category)">
+                    @category
+                </button>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(searchText) || !string.IsNullOrWhiteSpace(selectedCategory))
+        {
+            <div class="inline-note mt-3">
+                Фильтр:
+                @if (!string.IsNullOrWhiteSpace(selectedCategory))
+                {
+                    <b>@selectedCategory</b>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(searchText))
+                {
+                    <span> поиск по запросу: <b>@searchText</b></span>
+                }
+            </div>
+        }
+    </div>
+
+    @if (filteredMaterials.Count == 0)
+    {
+        <div class="section-block">
+            <div class="empty-state">
+                По вашему запросу материалы не найдены.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="materials-grid">
+            @foreach (var material in filteredMaterials)
+            {
+                <div class="material-card">
+                    <div class="toolbar" style="margin-bottom: 1rem;">
+                        <div class="badge-soft">@material.Category</div>
+                        <span class="status-chip status-neutral">@material.Level</span>
+                    </div>
+
+                    <div class="card-title-custom">@material.Title</div>
+
+                    <div class="card-text-custom mt-2">
+                        @GetPreview(material.Content)
+                    </div>
+
+                    @if (expandedMaterialId == material.Id)
+                    {
+                        <div class="material-content mt-3">
+                            @foreach (var paragraph in GetParagraphs(material.Content))
+                            {
+                                <p>@paragraph</p>
+                            }
+                        </div>
+
+                        <button class="btn btn-outline-secondary mt-3"
+                                @onclick="() => ToggleMaterial(material.Id)">
+                            Свернуть
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-primary mt-3"
+                                @onclick="() => ToggleMaterial(material.Id)">
+                            Читать материал
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private List<Material> materials = new();
+    private List<string> categories = new();
+
+    private bool isLoading = true;
+    private string searchText = string.Empty;
+    private string selectedCategory = string.Empty;
+    private int? expandedMaterialId;
+
+    private List<Material> filteredMaterials =>
+        materials
+            .Where(m =>
+                string.IsNullOrWhiteSpace(selectedCategory) ||
+                m.Category == selectedCategory)
+            .Where(m =>
+                string.IsNullOrWhiteSpace(searchText) ||
+                m.Title.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                m.Category.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                m.Level.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                m.Content.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(m => m.SortOrder)
+            .ThenBy(m => m.Id)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CurrentUserService.LoadUserAsync();
+
+        if (CurrentUserService.CurrentUser == null)
+        {
+            NavigationManager.NavigateTo("/login", true);
+            return;
+        }
+
+        materials = await MaterialService.GetAllAsync();
+
+        categories = materials
+            .Select(m => m.Category)
+            .Distinct()
+            .OrderBy(c => c)
+            .ToList();
+
+        isLoading = false;
+    }
+
+    private void SelectCategory(string category)
+    {
+        selectedCategory = category;
+        expandedMaterialId = null;
+    }
+
+    private void ToggleMaterial(int materialId)
+    {
+        if (expandedMaterialId == materialId)
+        {
+            expandedMaterialId = null;
+        }
+        else
+        {
+            expandedMaterialId = materialId;
+        }
+    }
+
+    private string GetCategoryButtonClass(string category)
+    {
+        var isActive = selectedCategory == category;
+        return isActive ? "material-filter-button active" : "material-filter-button";
+    }
+
+    private string GetPreview(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return string.Empty;
+
+        var cleanContent = content.Replace("\r", " ").Replace("\n", " ").Trim();
+
+        if (cleanContent.Length <= 160)
+            return cleanContent;
+
+        return cleanContent.Substring(0, 160) + "...";
+    }
+
+    private List<string> GetParagraphs(string content)
+    {
+        return content
+            .Split(new[] { "\r\n\r\n", "\n\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Trim())
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToList();
+    }
+}

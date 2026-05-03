@@ -1,63 +1,173 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">KoreanLessonsPlatform</a>
+﻿@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using KoreanLessonsPlatform.Models
+@using KoreanLessonsPlatform.Services
+@inject CurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
+
+<div class="sidebar-wrap">
+    <div class="sidebar-header">
+        <a class="sidebar-brand" href="/">
+            <div class="sidebar-brand-mark">한</div>
+            <div class="sidebar-brand-text">
+                <span class="sidebar-brand-title">KoreanLessonsPlatform</span>
+                <span class="sidebar-brand-subtitle">Изучение корейского языка</span>
+            </div>
+        </a>
+
+        <input type="checkbox" id="nav-toggle" class="nav-toggle" />
+        <label for="nav-toggle" class="nav-toggle-button" aria-label="Открыть меню">
+            <span></span>
+            <span></span>
+            <span></span>
+        </label>
+    </div>
+
+    <div class="sidebar-panel">
+        <div class="user-card">
+            @if (CurrentUserService.CurrentUser != null)
+            {
+                <div class="user-role-badge">@CurrentUserService.CurrentUser.Role</div>
+                <div class="user-name">@CurrentUserService.CurrentUser.FullName</div>
+                <div class="user-role-text">
+                    @(CurrentUserService.CurrentUser.Role == UserRole.Student
+                        ? "Личный кабинет ученика"
+                        : "Панель преподавателя")
+                </div>
+            }
+            else
+            {
+                <div class="user-role-badge">Guest</div>
+                <div class="user-name">Гость</div>
+                <div class="user-role-text">Войдите, чтобы продолжить обучение</div>
+            }
+        </div>
+
+        <nav class="menu-list">
+            <div class="menu-group-title">Навигация</div>
+
+            <NavLink class="menu-link" href="" Match="NavLinkMatch.All">
+                <span class="menu-icon">🏠</span>
+                <span class="menu-link-content">
+                    <span class="menu-link-title">Главная</span>
+                    <span class="menu-link-subtitle">Обзор платформы</span>
+                </span>
+            </NavLink>
+
+            @if (CurrentUserService.CurrentUser == null)
+            {
+                <NavLink class="menu-link" href="/login">
+                    <span class="menu-icon">🔐</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Вход</span>
+                        <span class="menu-link-subtitle">Авторизация в системе</span>
+                    </span>
+                </NavLink>
+
+                <NavLink class="menu-link" href="/register">
+                    <span class="menu-icon">📝</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Регистрация</span>
+                        <span class="menu-link-subtitle">Создание аккаунта ученика</span>
+                    </span>
+                </NavLink>
+            }
+            else if (CurrentUserService.CurrentUser.Role == UserRole.Student)
+            {
+                <NavLink class="menu-link" href="/student">
+                    <span class="menu-icon">🎓</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Кабинет ученика</span>
+                        <span class="menu-link-subtitle">Уроки, тесты и прогресс</span>
+                    </span>
+                </NavLink>
+
+                <NavLink class="menu-link" href="/dictionary">
+                    <span class="menu-icon">📘</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Словарь</span>
+                        <span class="menu-link-subtitle">Слова, перевод и примеры</span>
+                    </span>
+                </NavLink>
+
+                <NavLink class="menu-link" href="/materials">
+                    <span class="menu-icon">📚</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Справочник</span>
+                        <span class="menu-link-subtitle">Теория и учебные материалы</span>
+                    </span>
+                </NavLink>
+
+                <NavLink class="menu-link" href="/consultations">
+                    <span class="menu-icon">💬</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Консультации</span>
+                        <span class="menu-link-subtitle">Персональная помощь преподавателя</span>
+                    </span>
+                </NavLink>
+
+                <button class="menu-link menu-link-button" @onclick="Logout">
+                    <span class="menu-icon">↩</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Выйти</span>
+                        <span class="menu-link-subtitle">Завершить текущий сеанс</span>
+                    </span>
+                </button>
+            }
+            else if (CurrentUserService.CurrentUser.Role == UserRole.Teacher)
+            {
+                <NavLink class="menu-link" href="/teacher">
+                    <span class="menu-icon">👩‍🏫</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Кабинет преподавателя</span>
+                        <span class="menu-link-subtitle">Управление уроками и тестами</span>
+                    </span>
+                </NavLink>
+
+                <NavLink class="menu-link" href="/dictionary">
+                    <span class="menu-icon">📘</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Словарь</span>
+                        <span class="menu-link-subtitle">Просмотр слов и примеров</span>
+                    </span>
+                </NavLink>
+
+                <NavLink class="menu-link" href="/materials">
+                    <span class="menu-icon">📚</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Справочник</span>
+                        <span class="menu-link-subtitle">Теория и учебные материалы</span>
+                    </span>
+                </NavLink>
+
+                <NavLink class="menu-link" href="/consultations">
+                    <span class="menu-icon">💬</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Консультации</span>
+                        <span class="menu-link-subtitle">Заявки студентов на помощь</span>
+                    </span>
+                </NavLink>
+
+                <button class="menu-link menu-link-button" @onclick="Logout">
+                    <span class="menu-icon">↩</span>
+                    <span class="menu-link-content">
+                        <span class="menu-link-title">Выйти</span>
+                        <span class="menu-link-subtitle">Завершить текущий сеанс</span>
+                    </span>
+                </button>
+            }
+        </nav>
     </div>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await CurrentUserService.LoadUserAsync();
+    }
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="flex-column">
-
-        <!-- Главная -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span>
-                Главная
-            </NavLink>
-        </div>
-
-        <!-- Вход -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="login">
-                <span class="bi bi-door-open-fill-nav-menu" aria-hidden="true"></span>
-                Вход
-            </NavLink>
-        </div>
-
-        <!-- Кабинет ученика -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="student">
-                <span class="bi bi-person-lines-fill-nav-menu" aria-hidden="true"></span>
-                Кабинет ученика
-            </NavLink>
-        </div>
-
-        <!-- Кабинет преподавателя -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="teacher">
-                <span class="bi bi-person-workspace-nav-menu" aria-hidden="true"></span>
-                Кабинет преподавателя
-            </NavLink>
-        </div>
-
-        <!-- Словарь -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="dictionary">
-                <span class="bi bi-collection-fill-nav-menu" aria-hidden="true"></span>
-                Словарь
-            </NavLink>
-        </div>
-
-        <!-- Таблица хангыль -->
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="hangul">
-                <span class="bi bi-grid-1x2-fill-nav-menu" aria-hidden="true"></span>
-                Таблица хангыль
-            </NavLink>
-        </div>
-
-    </nav>
-</div>
-
-
+    private async Task Logout()
+    {
+        await CurrentUserService.LogoutAsync();
+        NavigationManager.NavigateTo("/login", true);
+    }
+}

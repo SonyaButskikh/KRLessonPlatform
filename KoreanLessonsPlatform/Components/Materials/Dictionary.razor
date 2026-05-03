@@ -1,22 +1,131 @@
 ﻿@page "/dictionary"
-@inject AppData Data
+@rendermode InteractiveServer
+@using KoreanLessonsPlatform.Models
+@using KoreanLessonsPlatform.Services
+@inject WordService WordService
 
-<h2>Мини-словарь</h2>
+<div class="page-hero">
+    <div class="badge-soft mb-3">Dictionary</div>
+    <div class="page-title">Учебный словарь</div>
+    <div class="page-subtitle">
+        Базовые корейские слова для изучения, повторения и использования в уроках.
+        Здесь можно быстро найти слово по корейскому написанию, переводу или примеру.
+    </div>
 
-<table class="table">
-    <thead>
-        <tr>
-            <th>Слово</th>
-            <th>Перевод</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var m in Data.Materials)
+    <div class="page-hero-meta">
+        <span class="badge-soft">Поиск по слову</span>
+        <span class="badge-soft">Перевод</span>
+        <span class="badge-soft">Примеры использования</span>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="section-block">
+        <div class="page-subtitle">Загрузка словаря...</div>
+    </div>
+}
+else
+{
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Всего слов</div>
+            <div class="stat-value">@words.Count</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Найдено по фильтру</div>
+            <div class="stat-value">@filteredWords.Count</div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label">Формат</div>
+            <div class="stat-value">Korean / RU</div>
+        </div>
+    </div>
+
+    <div class="section-block">
+        <div class="search-shell">
+            <div>
+                <div class="section-title mb-2">Поиск по словарю</div>
+                <div class="text-muted-custom">
+                    Введите корейское слово, русский перевод или часть примера использования.
+                </div>
+            </div>
+
+            <div class="search-input-wrap">
+                <input class="form-control"
+                       placeholder="Например: 안녕하세요, вода, школа..."
+                       @bind="searchText"
+                       @bind:event="oninput" />
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(searchText))
         {
-            <tr>
-                <td>@m.Word</td>
-                <td>@m.Translation</td>
-            </tr>
+            <div class="inline-note mt-3">
+                Результаты поиска по запросу: <b>@searchText</b>
+            </div>
         }
-    </tbody>
-</table>
+
+        @if (filteredWords.Count == 0)
+        {
+            <div class="empty-state mt-4">
+                По вашему запросу ничего не найдено.
+            </div>
+        }
+        else
+        {
+            <div class="grid-auto mt-4">
+                @foreach (var word in filteredWords)
+                {
+                    <div class="info-card">
+                        <div class="toolbar" style="margin-bottom: 1rem;">
+                            <div class="badge-soft">Слово</div>
+                            <span class="status-chip status-neutral">Словарь</span>
+                        </div>
+
+                        <div class="card-title-custom" style="font-size: 1.35rem;">@word.Korean</div>
+                        <div class="card-text-custom">
+                            Перевод: <b>@word.Translation</b>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(word.Example))
+                        {
+                            <div class="surface-card mt-3" style="padding: 0.9rem;">
+                                <div class="text-muted-custom" style="font-size: 0.9rem; margin-bottom: 0.35rem;">
+                                    Пример использования
+                                </div>
+                                <div style="color: #374151; line-height: 1.7;">
+                                    @word.Example
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<Word> words = new();
+    private bool isLoading = true;
+    private string searchText = string.Empty;
+
+    private List<Word> filteredWords =>
+        words
+            .Where(w =>
+                string.IsNullOrWhiteSpace(searchText) ||
+                w.Korean.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                w.Translation.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(w.Example) &&
+                 w.Example.Contains(searchText, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        words = await WordService.GetAllAsync();
+        isLoading = false;
+    }
+}

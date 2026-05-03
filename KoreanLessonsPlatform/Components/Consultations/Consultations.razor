@@ -1,0 +1,304 @@
+﻿@page "/consultations"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using KoreanLessonsPlatform.Models
+@using KoreanLessonsPlatform.Services
+@inject ConsultationService ConsultationService
+@inject CurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
+
+@if (isLoading)
+{
+    <div class="section-block">
+        <div class="page-title">Консультации</div>
+        <p class="page-subtitle">Загрузка данных...</p>
+    </div>
+}
+else
+{
+    <div class="page-hero">
+        <div class="badge-soft mb-3">Personal Help</div>
+        <div class="page-title">Консультации с преподавателем</div>
+        <div class="page-subtitle">
+            Отправьте заявку на персональную помощь. Система подберёт свободного преподавателя,
+            а затем заявка появится в панели преподавателя.
+        </div>
+
+        <div class="page-hero-meta">
+            <span class="badge-soft">Подбор преподавателя</span>
+            <span class="badge-soft">Заявка на помощь</span>
+            <span class="badge-soft">Отслеживание статуса</span>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert @messageCssClass mb-section">@message</div>
+    }
+
+    <div class="grid-2 mb-section">
+        <div class="section-block consultation-search-card">
+            <div class="section-title">Поиск свободного преподавателя</div>
+            <div class="text-muted-custom mb-3">
+                Нажмите кнопку поиска. После короткой анимации система покажет найденного консультанта.
+            </div>
+
+            @if (isSearching)
+            {
+                <div class="consultation-loader">
+                    <div class="consultation-loader-circle"></div>
+                    <div>
+                        <div class="card-title-custom">Ищем свободного преподавателя...</div>
+                        <div class="card-text-custom">Проверяем специализацию и доступность консультантов.</div>
+                    </div>
+                </div>
+            }
+            else if (selectedConsultant != null)
+            {
+                <div class="consultant-card">
+                    <div class="consultant-avatar">@selectedConsultant.Initials</div>
+                    <div>
+                        <div class="card-title-custom">@selectedConsultant.Name</div>
+                        <div class="card-text-custom">@selectedConsultant.Specialization</div>
+                        <span class="status-chip status-success">Свободен для консультации</span>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    Преподаватель ещё не выбран.
+                </div>
+            }
+
+            <button class="btn btn-primary mt-3" @onclick="FindConsultant" disabled="@isSearching">
+                @(isSearching ? "Поиск..." : "Найти свободного преподавателя")
+            </button>
+        </div>
+
+        <div class="section-block">
+            <div class="section-title">Заявка на консультацию</div>
+
+            <div class="mb-3">
+                <label>Тема консультации</label>
+                <select class="form-control" @bind="topic">
+                    <option value="">Выберите тему</option>
+                    <option value="Произношение">Произношение</option>
+                    <option value="Грамматика">Грамматика</option>
+                    <option value="Подготовка к тесту">Подготовка к тесту</option>
+                    <option value="Словарный запас">Словарный запас</option>
+                    <option value="Письмо и чтение">Письмо и чтение</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label>Комментарий</label>
+                <textarea class="form-control"
+                          rows="5"
+                          @bind="comment"
+                          placeholder="Кратко опишите, с чем нужна помощь"></textarea>
+            </div>
+
+            <button class="btn btn-success"
+                    @onclick="SendRequest"
+                    disabled="@(selectedConsultant == null || isSaving)">
+                @(isSaving ? "Отправка..." : "Отправить заявку")
+            </button>
+        </div>
+    </div>
+
+    <div class="section-block">
+        <div class="section-title">Мои заявки</div>
+
+        @if (requests.Count == 0)
+        {
+            <div class="empty-state">
+                У вас пока нет заявок на консультацию.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Дата</th>
+                            <th>Тема</th>
+                            <th>Преподаватель</th>
+                            <th>Статус</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var request in requests)
+                        {
+                            <tr>
+                                <td>@request.CreatedAt.ToString("g")</td>
+                                <td>@request.Topic</td>
+                                <td>
+                                    <b>@request.ConsultantName</b>
+                                    <div class="text-muted-custom">@request.ConsultantSpecialization</div>
+                                </td>
+                                <td>
+                                    <span class="status-chip @GetStatusCssClass(request.Status)">
+                                        @GetStatusText(request.Status)
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<ConsultationRequest> requests = new();
+
+    private bool isLoading = true;
+    private bool isSearching = false;
+    private bool isSaving = false;
+
+    private string topic = string.Empty;
+    private string comment = string.Empty;
+    private string message = string.Empty;
+    private string messageCssClass = "alert-info";
+
+    private ConsultantViewModel? selectedConsultant;
+
+    private readonly List<ConsultantViewModel> consultants = new()
+    {
+        new ConsultantViewModel("Анна Ким", "Произношение и разговорная практика", "АК"),
+        new ConsultantViewModel("Минсу Пак", "Грамматика и структура предложений", "МП"),
+        new ConsultantViewModel("Елена Чхве", "Подготовка к тестам и словарный запас", "ЕЧ")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await CurrentUserService.LoadUserAsync();
+
+            var user = CurrentUserService.CurrentUser;
+
+            if (user == null || user.Role != UserRole.Student)
+            {
+                NavigationManager.NavigateTo("/login", true);
+                return;
+            }
+
+            await LoadRequests();
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadRequests()
+    {
+        requests = await ConsultationService.GetCurrentStudentRequestsAsync();
+    }
+
+    private async Task FindConsultant()
+    {
+        message = string.Empty;
+        selectedConsultant = null;
+        isSearching = true;
+
+        await Task.Delay(1800);
+
+        var random = new Random();
+        selectedConsultant = consultants[random.Next(consultants.Count)];
+
+        isSearching = false;
+    }
+
+    private async Task SendRequest()
+    {
+        try
+        {
+            message = string.Empty;
+            isSaving = true;
+
+            if (selectedConsultant == null)
+            {
+                SetErrorMessage("Сначала найдите свободного преподавателя.");
+                return;
+            }
+
+            await ConsultationService.CreateRequestAsync(
+                topic,
+                comment,
+                selectedConsultant.Name,
+                selectedConsultant.Specialization);
+
+            topic = string.Empty;
+            comment = string.Empty;
+            selectedConsultant = null;
+
+            await LoadRequests();
+
+            SetSuccessMessage("Заявка успешно отправлена преподавателю.");
+        }
+        catch (Exception ex)
+        {
+            SetErrorMessage(GetReadableErrorMessage(ex));
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private string GetStatusText(ConsultationStatus status)
+    {
+        return status switch
+        {
+            ConsultationStatus.New => "Новая",
+            ConsultationStatus.Accepted => "Принята",
+            ConsultationStatus.Completed => "Завершена",
+            ConsultationStatus.Cancelled => "Отменена",
+            _ => "Неизвестно"
+        };
+    }
+
+    private string GetStatusCssClass(ConsultationStatus status)
+    {
+        return status switch
+        {
+            ConsultationStatus.New => "status-warning",
+            ConsultationStatus.Accepted => "status-success",
+            ConsultationStatus.Completed => "status-success",
+            ConsultationStatus.Cancelled => "status-neutral",
+            _ => "status-neutral"
+        };
+    }
+
+    private void SetSuccessMessage(string text)
+    {
+        message = text;
+        messageCssClass = "alert-success";
+    }
+
+    private void SetErrorMessage(string text)
+    {
+        message = text;
+        messageCssClass = "alert-danger";
+    }
+
+    private string GetReadableErrorMessage(Exception ex)
+    {
+        return ex switch
+        {
+            UnauthorizedAccessException => ex.Message,
+            System.ComponentModel.DataAnnotations.ValidationException => ex.Message,
+            _ => "Произошла ошибка. Проверьте данные и попробуйте снова."
+        };
+    }
+
+    private record ConsultantViewModel(string Name, string Specialization, string Initials);
+}

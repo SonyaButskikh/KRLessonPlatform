@@ -6,8 +6,22 @@ namespace KoreanLessonsPlatform.Data
     {
         public List<User> Users { get; set; } = new()
         {
-            new User { Id = 1, Login = "teacher", Password = "1234", Role = "Teacher" },
-            new User { Id = 2, Login = "student", Password = "1234", Role = "Student" }
+            new User
+            {
+                Id = 1,
+                FullName = "Преподаватель",
+                Login = "teacher",
+                Password = "1234",
+                Role = UserRole.Teacher
+            },
+            new User
+            {
+                Id = 2,
+                FullName = "Ученик",
+                Login = "student",
+                Password = "1234",
+                Role = UserRole.Student
+            }
         };
 
         public List<Lesson> Lessons { get; set; } = new()
@@ -23,8 +37,24 @@ namespace KoreanLessonsPlatform.Data
 
         public List<Material> Materials { get; set; } = new()
         {
-            new Material { Id = 1, Word = "안녕하세요", Translation = "Здравствуйте" },
-            new Material { Id = 2, Word = "사랑",      Translation = "Любовь" }
+            new Material
+            {
+                Id = 1,
+                Title = "Приветствие на корейском",
+                Category = "Фразы",
+                Level = "Начальный",
+                SortOrder = 1,
+                Content = "안녕하세요 — здравствуйте. Это базовое вежливое приветствие, которое можно использовать при общении с преподавателем, незнакомыми людьми и старшими."
+            },
+            new Material
+            {
+                Id = 2,
+                Title = "Слово 사랑",
+                Category = "Лексика",
+                Level = "Начальный",
+                SortOrder = 2,
+                Content = "사랑 означает любовь. Это распространённое корейское слово, которое часто встречается в песнях, фильмах и повседневной речи."
+            }
         };
     }
 }
